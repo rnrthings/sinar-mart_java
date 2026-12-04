@@ -1,0 +1,8 @@
+{"kode":"B001","nama":"Beras 5 kg","kategori":"Sembako","satuan":"karung","hargaBeli":60000,"hargaJual":68000,"stok":34,"stokMinimum":5,"aktif":"masih ada"}
+{"kode":"B002","nama":"Minyak 1 L","kategori":"Sembako","satuan":"botol","hargaBeli":15000,"hargaJual":18000,"stok":47,"stokMinimum":6,"aktif":"masih ada"}
+{"kode":"B003","nama":"Teh Botol","kategori":"Minuman","satuan":"botol","hargaBeli":4000,"hargaJual":5000,"stok":60,"stokMinimum":6,"aktif":"masih ada"}
+{"kode":"B004","nama":"Air Mineral","kategori":"Minuman","satuan":"botol","hargaBeli":3000,"hargaJual":4000,"stok":24,"stokMinimum":6,"aktif":"masih ada"}
+{"kode":"B005","nama":"Gula 1 kg","kategori":"Sembako","satuan":"kg","hargaBeli":14000,"hargaJual":16000,"stok":30,"stokMinimum":5,"aktif":"masih ada"}
+{"kode":"B006","nama":"Mie Instan","kategori":"Makanan","satuan":"bungkus","hargaBeli":2800,"hargaJual":3500,"stok":80,"stokMinimum":10,"aktif":"masih ada"}
+{"kode":"B007","nama":"Sabun Mandi","kategori":"Perawatan","satuan":"pcs","hargaBeli":3800,"hargaJual":4500,"stok":25,"stokMinimum":5,"aktif":"masih ada"}
+{"kode":"B008","nama":"Sampo Sachet","kategori":"Perawatan","satuan":"sachet","hargaBeli":900,"hargaJual":1500,"stok":100,"stokMinimum":20,"aktif":"masih ada"}
