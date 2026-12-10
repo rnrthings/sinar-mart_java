@@ -37,6 +37,15 @@ public class FormRiwayatTransaksi extends JFrame {
         () -> new FormDashboardKasir().setVisible(true);
 
     public FormRiwayatTransaksi() {
+
+        if (!service.Akses.pastikan(this,
+                service.LoginService.PERAN_KASIR,
+                service.LoginService.PERAN_ADMIN,
+                service.LoginService.PERAN_PEMILIK)) {
+            dispose();
+            return;
+        }
+
         setTitle("Sinar Mart - Riwayat Transaksi Lokal");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLayout(new BorderLayout(10, 10));
@@ -61,6 +70,9 @@ public class FormRiwayatTransaksi extends JFrame {
         JButton btnKirim = new JButton("Kirim Ulang Antrean");
         btnKirim.addActionListener(e -> kirimUlang());
 
+        JButton btnHapus = new JButton("Hapus Transaksi");
+        btnHapus.addActionListener(e -> hapusTransaksi());
+
         JButton btnKembali = new JButton("Kembali");
         btnKembali.addActionListener(e -> {
             onKembali.run();
@@ -72,6 +84,7 @@ public class FormRiwayatTransaksi extends JFrame {
         JPanel tombol = new JPanel(new FlowLayout(FlowLayout.LEFT));
         tombol.add(btnRefresh);
         tombol.add(btnKirim);
+        tombol.add(btnHapus);
         tombol.add(btnKembali);
 
         lblRingkasan.setBorder(
@@ -110,8 +123,8 @@ public class FormRiwayatTransaksi extends JFrame {
             + FormTransaksiKasir.getServer().getJumlahDataServer()
         );
 
-        if (tabel.getColumnCount() >= 8) {
-            tabel.getColumnModel().getColumn(7)
+        if (tabel.getColumnCount() >= 9) {
+            tabel.getColumnModel().getColumn(8)
                 .setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
                     @Override
                     public java.awt.Component getTableCellRendererComponent(
@@ -154,6 +167,67 @@ public class FormRiwayatTransaksi extends JFrame {
                             }
                         });
             }
+        }
+    }
+
+    private void hapusTransaksi() {
+
+        int baris = tabel.getSelectedRow();
+
+        if (baris == -1) {
+            JOptionPane.showMessageDialog(this,
+                "Pilih transaksi pada tabel yang ingin dihapus!",
+                "Belum Ada Pilihan",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int model = tabel.convertRowIndexToModel(baris);
+
+        String no = String.valueOf(tabel.getModel().getValueAt(model, 0));
+        String status = String.valueOf(tabel.getModel().getValueAt(model, 7));
+
+        if (!"Belum lunas".equals(status)) {
+            JOptionPane.showMessageDialog(this,
+                "Hanya transaksi yang belum lunas yang boleh dihapus.\n"
+                + "Transaksi lunas dikoreksi melalui retur.",
+                "Tidak Dapat Dihapus",
+                JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        int pilihan = JOptionPane.showConfirmDialog(this,
+            "Hapus transaksi " + no + "?",
+            "Konfirmasi Hapus",
+            JOptionPane.YES_NO_OPTION);
+
+        if (pilihan != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        try {
+            boolean terhapus = transaksiService.hapusTransaksi(no);
+
+            if (!terhapus) {
+                JOptionPane.showMessageDialog(this,
+                    "Transaksi " + no + " tidak ditemukan.",
+                    "Gagal Menghapus",
+                    JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            tampilkanRiwayat();
+
+            JOptionPane.showMessageDialog(this,
+                "Transaksi " + no + " berhasil dihapus.",
+                "Transaksi Dihapus",
+                JOptionPane.INFORMATION_MESSAGE);
+
+        } catch (IllegalStateException e) {
+            JOptionPane.showMessageDialog(this,
+                e.getMessage(),
+                "Tidak Dapat Dihapus",
+                JOptionPane.ERROR_MESSAGE);
         }
     }
 

@@ -40,6 +40,13 @@ public class FormShiftKasir extends JFrame {
 
     public FormShiftKasir() {
 
+        if (!service.Akses.pastikan(this,
+                service.LoginService.PERAN_KASIR,
+                service.LoginService.PERAN_PEMILIK)) {
+            dispose();
+            return;
+        }
+
         setTitle("Sinar Mart - Shift Kasir");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
@@ -223,7 +230,17 @@ public class FormShiftKasir extends JFrame {
             return;
         }
 
-        RekapShift rekap = shiftService.tutupShift(kasirId, uangFisik);
+        String catatan = JOptionPane.showInputDialog(this,
+            "Catatan kas (opsional).\n"
+            + "Sertakan waktu, tujuan, dan persetujuan bila ada pengambilan.",
+            "Catatan Kas", JOptionPane.QUESTION_MESSAGE);
+
+        if (catatan == null) {
+            catatan = "";
+        }
+
+        RekapShift rekap = shiftService.tutupShift(
+            kasirId, uangFisik, catatan);
 
         if (rekap == null) {
             JOptionPane.showMessageDialog(this,
@@ -255,12 +272,19 @@ public class FormShiftKasir extends JFrame {
             + Format.rupiah(rekap.getUangSeharusnya()) + "\n"
             + "Uang fisik        : "
             + Format.rupiah(rekap.getUangFisik()) + "\n"
-            + "Selisih           : " + selisih,
+            + "Selisih           : " + selisih + "\n"
+            + "Catatan kas       : "
+            + (catatan.trim().isEmpty() ? "-" : catatan) + "\n"
+            + (ShiftService.perluKlarifikasi(catatan)
+                ? "STATUS CATATAN    : PERLU KLARIFIKASI"
+                : "STATUS CATATAN    : lengkap"),
             "Rekap Tutup Shift",
             JOptionPane.INFORMATION_MESSAGE
         );
 
-        lblInfo.setText("Terakhir: selisih " + selisih);
+        lblInfo.setText("Terakhir: selisih " + selisih
+            + (ShiftService.perluKlarifikasi(catatan)
+                ? " | catatan perlu klarifikasi" : ""));
         tampilkanStatusShift();
     }
 

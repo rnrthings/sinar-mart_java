@@ -24,6 +24,13 @@ public class FormApprovalHarga extends JFrame {
 
     public FormApprovalHarga(int approverId) {
         this.approverId = approverId;
+
+        if (!service.Akses.pastikan(this,
+                service.LoginService.PERAN_PEMILIK)) {
+            dispose();
+            return;
+        }
+
         setTitle("Sinar Mart - Persetujuan Harga Jual");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setSize(850, 380);

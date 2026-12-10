@@ -63,6 +63,27 @@ public class BarangService {
             int stokMinimum,
             String aktif) {
 
+        return updateBarang(kode, nama, kategori, satuan, hargaBeli,
+                hargaJual, stok, stokMinimum, aktif, 1);
+    }
+
+    /**
+     * Memperbarui barang dan mencatat pelakunya pada jejak perubahan.
+     * Trigger tg_barang_au memakai @pengguna_id, sehingga variabel sesi
+     * itu harus diisi sebelum UPDATE.
+     */
+    public boolean updateBarang(
+            String kode,
+            String nama,
+            String kategori,
+            String satuan,
+            double hargaBeli,
+            double hargaJual,
+            int stok,
+            int stokMinimum,
+            String aktif,
+            int penggunaId) {
+
         if (hargaJual < hargaBeli) {
             throw new IllegalArgumentException(
                 "Harga jual tidak boleh lebih rendah dari harga beli "
@@ -80,6 +101,13 @@ public class BarangService {
                 return false;
             }
 
+            try (PreparedStatement aktor = conn.prepareStatement(
+                    "SET @pengguna_id = ?, @alasan_ubah = ?")) {
+                aktor.setInt(1, penggunaId);
+                aktor.setString(2, "Perubahan data barang");
+                aktor.execute();
+            }
+
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
 
                 ps.setString(1, nama);
@@ -89,7 +117,7 @@ public class BarangService {
                 ps.setDouble(5, hargaJual);
                 ps.setInt(6, stok);
                 ps.setInt(7, stokMinimum);
-                ps.setString(8, aktif);
+                ps.setInt(8, aktifAngka(aktif));
                 ps.setString(9, kode);
 
                 return ps.executeUpdate() > 0;
@@ -140,7 +168,7 @@ public class BarangService {
                 ps.setDouble(6, hargaJual);
                 ps.setInt(7, stok);
                 ps.setInt(8, stokMinimum);
-                ps.setString(9, aktif);
+                ps.setInt(9, aktifAngka(aktif));
 
                 return ps.executeUpdate() > 0;
             }
@@ -227,13 +255,21 @@ public class BarangService {
             rs.getInt("stok_minimum")
         );
 
-        String aktif = rs.getString("aktif");
+        // Kolom aktif di database bertipe tinyint (1 = dijual, 0 = nonaktif).
+        String aktifDb = rs.getString("aktif");
 
-        if ("habis".equals(aktif) || "nonaktif".equals(aktif)) {
-            barang.setAktif(aktif);
+        if ("0".equals(aktifDb) || "nonaktif".equals(aktifDb)) {
+            barang.setAktif("nonaktif");
+        } else if (barang.getStok() <= 0) {
+            barang.setAktif("habis");
         }
 
         return barang;
+    }
+
+    /** Mengubah status teks model menjadi angka kolom tinyint. */
+    private int aktifAngka(String aktif) {
+        return "0".equals(aktif) || "nonaktif".equals(aktif) ? 0 : 1;
     }
 
     /**

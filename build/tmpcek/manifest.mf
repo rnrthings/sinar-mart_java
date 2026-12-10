@@ -1,2 +1,0 @@
-Main-Class: sinarmart.Main
-Class-Path: lib/mariadb-java-client-4.0.0.jar

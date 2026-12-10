@@ -147,7 +147,7 @@ if (peran == null) {
 JOptionPane.showMessageDialog(this,
     "Login berhasil sebagai " + peran);
 
-
+service.Sesi.masuk(peran);
 
 switch (peran) {
     case "pemilik":
@@ -181,13 +181,12 @@ switch (peran) {
         break;
 
     case "pemasok":
-        FormDashboardPemasok dashboardPemasok =
-            new FormDashboardPemasok();
-
-        dashboardPemasok.setLocationRelativeTo(null);
-        dashboardPemasok.setVisible(true);
-
-        this.dispose();
+        service.Sesi.keluar();
+        JOptionPane.showMessageDialog(this,
+            "Akses Ditolak: modul pemasok tidak tersedia "
+            + "pada aplikasi desktop.",
+            "Akses Ditolak",
+            JOptionPane.ERROR_MESSAGE);
         break;
 
     default:

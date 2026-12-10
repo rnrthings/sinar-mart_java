@@ -1,22 +1,19 @@
 package service;
 
 import koneksi.Koneksi;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.util.List;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
-import util.MiniJson;
+import org.mindrot.jbcrypt.BCrypt;
 
 /**
- * Layanan login. Bila database tidak dapat dihubungi, akun lokal
- * dipakai agar aplikasi tetap dapat didemokan saat offline.
+ * Layanan login. Autentikasi hanya dilakukan terhadap tabel pengguna
+ * di database SinarMart. Tidak ada akun lokal cadangan.
  */
 public class LoginService {
 
@@ -25,50 +22,13 @@ public class LoginService {
     public static final String PERAN_PEMILIK = "pemilik";
     public static final String PERAN_PEMASOK = "pemasok";
 
-    private final Path filePengguna;
-
     public LoginService() {
         this(Paths.get("data"));
     }
 
     public LoginService(Path folder) {
-        this.filePengguna = folder.resolve("pengguna.jsonl");
-        siapkanAkunLokal(folder);
-    }
-
-    /** Akun lokal bawaan, hanya dipakai bila database tidak tersedia. */
-    private void siapkanAkunLokal(Path folder) {
-
-        try {
-            Files.createDirectories(folder);
-
-            if (Files.exists(filePengguna)) {
-                return;
-            }
-
-            StringBuilder sb = new StringBuilder();
-
-            sb.append(akun("rina", "kasir123", PERAN_KASIR));
-            sb.append(akun("admin", "admin123", PERAN_ADMIN));
-            sb.append(akun("pemilik", "pemilik123", PERAN_PEMILIK));
-            sb.append(akun("pemasok", "pemasok123", PERAN_PEMASOK));
-
-            Files.write(filePengguna,
-                sb.toString().getBytes(StandardCharsets.UTF_8));
-
-        } catch (IOException e) {
-            throw new RuntimeException(
-                "Gagal menyiapkan akun lokal: " + e.getMessage()
-            );
-        }
-    }
-
-    private String akun(String username, String password, String peran) {
-
-        return "{\"username\":" + MiniJson.str(username)
-                + ",\"hash\":" + MiniJson.str(hash(password))
-                + ",\"peran\":" + MiniJson.str(peran) + "}"
-                + System.lineSeparator();
+        // Parameter dipertahankan untuk kompatibilitas pemanggil lama.
+        // Akun lokal tidak lagi dibuat maupun dipakai.
     }
 
     public String login(String username, String password) {
@@ -77,72 +37,82 @@ public class LoginService {
             return null;
         }
 
-        String sql = "SELECT peran FROM pengguna "
-                   + "WHERE username = ? AND password_hash = ? "
-                   + "AND aktif = 'online'";
+        String sql = "SELECT peran, password_hash, aktif FROM pengguna "
+                   + "WHERE username = ?";
 
         try (Connection conn = Koneksi.getConnection()) {
 
-            if (conn != null) {
+            if (conn == null) {
+                return null;
+            }
 
-                try (PreparedStatement ps =
-                        conn.prepareStatement(sql)) {
+            try (PreparedStatement ps =
+                    conn.prepareStatement(sql)) {
 
-                    ps.setString(1, username.trim());
-                    ps.setString(2, hash(password));
+                ps.setString(1, username.trim());
 
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            return rs.getString("peran");
-                        }
+                try (ResultSet rs = ps.executeQuery()) {
+
+                    if (!rs.next()) {
+                        return null;
                     }
 
-                    // database menjawab, tetapi akun tidak ada
-                    return null;
+                    String peran = rs.getString("peran");
+                    String hashDb = rs.getString("password_hash");
+                    String aktif = rs.getString("aktif");
+
+                    String status = aktif == null ? "" : aktif.trim();
+                    boolean aktifOnline = "online".equalsIgnoreCase(status)
+                        || "1".equals(status)
+                        || "true".equalsIgnoreCase(status);
+
+                    if (!aktifOnline) {
+                        System.out.println("Akun " + username
+                            + " tidak aktif (status: " + aktif + ")");
+                        return null;
+                    }
+
+                    if (!cocok(password, hashDb)) {
+                        return null;
+                    }
+
+                    return peran;
                 }
             }
 
         } catch (Exception e) {
             System.out.println(
-                "Login database gagal, memakai akun lokal: "
-                + e.getMessage()
-            );
-        }
-
-        return loginLokal(username, password);
-    }
-
-    private String loginLokal(String username, String password) {
-
-        String hash = hash(password);
-
-        try {
-            for (String baris : Files.readAllLines(
-                    filePengguna, StandardCharsets.UTF_8)) {
-
-                if (baris.trim().isEmpty()) {
-                    continue;
-                }
-
-                java.util.Map<String, Object> akun =
-                    MiniJson.parseObject(baris);
-
-                if (username.trim().equals(
-                        PenyimpananLokal.teks(akun, "username"))
-                        && hash.equals(
-                        PenyimpananLokal.teks(akun, "hash"))) {
-
-                    return PenyimpananLokal.teks(akun, "peran");
-                }
-            }
-
-        } catch (IOException | RuntimeException e) {
-            System.out.println(
-                "Gagal membaca akun lokal: " + e.getMessage()
+                "Login database gagal: " + e.getMessage()
             );
         }
 
         return null;
+    }
+
+    /** Mencocokkan password dengan hash bcrypt atau SHA-256 di database. */
+    static boolean cocok(String password, String hashDb) {
+
+        if (hashDb == null || hashDb.trim().isEmpty()) {
+            return false;
+        }
+
+        String hash = hashDb.trim();
+
+        if (hash.startsWith("$2")) {
+
+            String bcrypt = hash.replaceFirst(
+                    "^\\$2[abxy]\\$", "\\$2a\\$");
+
+            try {
+                return BCrypt.checkpw(password, bcrypt);
+            } catch (RuntimeException e) {
+                System.out.println(
+                    "Hash bcrypt tidak valid: " + e.getMessage());
+                return false;
+            }
+        }
+
+        return hash(password).equalsIgnoreCase(hash);
     }
 
     static String hash(String password) {

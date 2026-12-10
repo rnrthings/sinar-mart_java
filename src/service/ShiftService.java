@@ -134,6 +134,11 @@ public class ShiftService {
      * dan selisih). Mengembalikan null bila gagal.
      */
     public RekapShift tutupShift(int kasirId, double uangFisik) {
+        return tutupShift(kasirId, uangFisik, "");
+    }
+
+    public RekapShift tutupShift(int kasirId, double uangFisik,
+            String catatan) {
 
         if (uangFisik < 0) {
             throw new IllegalArgumentException(
@@ -144,7 +149,7 @@ public class ShiftService {
         Connection conn = Koneksi.getConnection();
 
         if (conn == null) {
-            return tutupShiftLokal(kasirId, uangFisik);
+            return tutupShiftLokal(kasirId, uangFisik, catatan);
         }
 
         String cariShift =
@@ -163,7 +168,8 @@ public class ShiftService {
 
         String updateShift =
             "UPDATE shift SET waktu_tutup = NOW(), "
-            + "uang_fisik = ?, selisih = ?, terkunci = 1 "
+            + "uang_fisik = ?, selisih = ?, terkunci = 1, "
+            + "catatan_klarifikasi = ? "
             + "WHERE id = ? AND waktu_tutup IS NULL";
 
         try (conn) {
@@ -183,7 +189,8 @@ public class ShiftService {
 
                         if (!rs.next()) {
                             conn.rollback();
-                            return tutupShiftLokal(kasirId, uangFisik);
+                            return tutupShiftLokal(kasirId, uangFisik,
+                                catatan);
                         }
 
                         shiftId = rs.getInt("id");
@@ -218,7 +225,8 @@ public class ShiftService {
 
                     ps.setDouble(1, uangFisik);
                     ps.setDouble(2, selisih);
-                    ps.setInt(3, shiftId);
+                    ps.setString(3, catatan == null ? "" : catatan);
+                    ps.setInt(4, shiftId);
 
                     if (ps.executeUpdate() == 1) {
 
@@ -253,13 +261,14 @@ public class ShiftService {
             );
         }
 
-        return tutupShiftLokal(kasirId, uangFisik);
+        return tutupShiftLokal(kasirId, uangFisik, catatan);
     }
 
-    private RekapShift tutupShiftLokal(int kasirId, double uangFisik) {
+    private RekapShift tutupShiftLokal(int kasirId, double uangFisik,
+            String catatan) {
 
         Map<String, Object> rekap =
-            penyimpanan.tutupShift(kasirId, uangFisik);
+            penyimpanan.tutupShift(kasirId, uangFisik, catatan);
 
         if (rekap == null) {
             return null;
@@ -273,5 +282,25 @@ public class ShiftService {
             (int) PenyimpananLokal.angka(rekap, "jumlahTransaksi"),
             uangFisik
         );
+    }
+
+    /** Catatan kas perlu klarifikasi bila waktu/tujuan/persetujuan kurang. */
+    public static boolean perluKlarifikasi(String catatan) {
+
+        if (catatan == null || catatan.trim().isEmpty()) {
+            return false;
+        }
+
+        String teks = catatan.toLowerCase();
+
+        boolean adaWaktu = teks.matches("(?s).*\\d{1,2}[:.]\\d{2}.*");
+        boolean adaTujuan = teks.contains("untuk")
+                || teks.contains("beli") || teks.contains("setor")
+                || teks.contains("kembali");
+        boolean adaPersetujuan = teks.contains("setuju")
+                || teks.contains("izin") || teks.contains("approv")
+                || teks.contains("pemilik");
+
+        return !(adaWaktu && adaTujuan && adaPersetujuan);
     }
 }

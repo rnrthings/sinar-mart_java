@@ -16,7 +16,7 @@ import sinkronasi.AntreanKirim;
 
 /**
  * Uji otomatis (unit test) tanpa pustaka tambahan.
- * Jalankan: java -cp "build/test-kelas;build/kelas" UjiOtomatis
+ * Jalankan: java -cp "build/test-kelas;build/classes;dist/lib/*" UjiOtomatis
  */
 public class UjiOtomatis {
 

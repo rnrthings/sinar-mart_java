@@ -97,6 +97,8 @@ public class PenyimpananLokal {
         sb.append(",\"referensi\":").append(MiniJson.str(
                 pembayaran.getReferensi()));
         sb.append(",\"shift\":").append(shiftId);
+        sb.append(",\"status\":").append(MiniJson.str(
+                transaksi.getStatus()));
         sb.append(",\"statusKirim\":").append(MiniJson.str(statusKirim));
         sb.append(",\"items\":[");
 
@@ -154,6 +156,33 @@ public class PenyimpananLokal {
     /** Daftar transaksi lokal, urut dari yang paling lama. */
     public synchronized List<Map<String, Object>> semuaTransaksi() {
         return baca(fileTransaksi);
+    }
+
+    /**
+     * Menghapus satu transaksi lokal berdasarkan kuncinya.
+     * Mengembalikan false bila transaksi dengan kunci tersebut tidak ada.
+     */
+    public synchronized boolean hapusTransaksi(String kunci) {
+
+        List<Map<String, Object>> semua = baca(fileTransaksi);
+        List<String> hasil = new ArrayList<>();
+        boolean terhapus = false;
+
+        for (Map<String, Object> baris : semua) {
+
+            if (kunci.equals(teks(baris, "kunci"))) {
+                terhapus = true;
+                continue;
+            }
+
+            hasil.add(tulisUlang(baris));
+        }
+
+        if (terhapus) {
+            tulisSemua(fileTransaksi, hasil);
+        }
+
+        return terhapus;
     }
 
     public synchronized boolean adaKunci(String kunci) {
@@ -266,6 +295,11 @@ public class PenyimpananLokal {
      */
     public synchronized Map<String, Object> tutupShift(int kasirId,
             double uangFisik) {
+        return tutupShift(kasirId, uangFisik, "");
+    }
+
+    public synchronized Map<String, Object> tutupShift(int kasirId,
+            double uangFisik, String catatan) {
 
         Map<String, Object> aktif = shiftAktif(kasirId);
 
@@ -309,6 +343,7 @@ public class PenyimpananLokal {
         rekap.put("penjualanNonTunai", nonTunai);
         rekap.put("jumlahTransaksi", jumlah);
         rekap.put("seharusnya", seharusnya);
+        rekap.put("catatan", catatan == null ? "" : catatan);
 
         List<Map<String, Object>> semua = baca(fileShift);
         List<String> hasil = new ArrayList<>();

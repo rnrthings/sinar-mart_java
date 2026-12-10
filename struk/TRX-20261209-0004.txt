@@ -1,0 +1,16 @@
+        TOKO SINAR MART
+   Jl. Mawar No. 12, Kota Contoh
+----------------------------------
+No   : TRX-20261209-0004
+Tgl  : 09/12/2026 15:09
+Kasir: Rina
+----------------------------------
+Beras 5 kg        1 x   68.000    68.000
+----------------------------------
+Subtotal                      68.000
+Diskon                             0
+TOTAL                         68.000
+Tunai                         68.000
+Kembali                            0
+----------------------------------
+  Terima kasih, selamat belanja

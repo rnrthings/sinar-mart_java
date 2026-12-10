@@ -14,6 +14,29 @@ public class ReturService {
 
     public boolean simpanRetur(Retur retur) {
 
+        try (Connection conn = Koneksi.getConnection()) {
+
+            if (conn == null) {
+                return false;
+            }
+
+            return simpanRetur(conn, retur);
+
+        } catch (SQLException e) {
+            System.out.println(
+                "Gagal menyimpan retur: " + e.getMessage()
+            );
+            return false;
+        }
+    }
+
+    /**
+     * Varian yang memakai koneksi pemanggil, sehingga data uji dan retur
+     * dapat disimpan dalam satu transaksi lalu di-rollback oleh pengujian.
+     */
+    public boolean simpanRetur(Connection conn, Retur retur)
+            throws SQLException {
+
         String cekSQL =
             "SELECT dt.jumlah, " +
             "COALESCE((SELECT SUM(r.jumlah) " +
@@ -32,70 +55,57 @@ public class ReturService {
         String insertSQL =
             "INSERT INTO retur " +
             "(no_retur, transaksi_id, kode_barang, jumlah, " +
-            "alasan, tindakan, layak_jual, status) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 'menunggu')";
+            "alasan, tindakan, layak_jual, status, diajukan_pada) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'menunggu', NOW())";
 
-        try (Connection conn = Koneksi.getConnection()) {
+        try (PreparedStatement cek =
+                conn.prepareStatement(cekSQL)) {
 
-            if (conn == null) {
-                return false;
-            }
+            cek.setInt(1, retur.getTransaksiId());
+            cek.setString(2, retur.getKodeBarang());
 
-            try (PreparedStatement cek =
-                    conn.prepareStatement(cekSQL)) {
+            try (ResultSet rs = cek.executeQuery()) {
 
-                cek.setInt(1, retur.getTransaksiId());
-                cek.setString(2, retur.getKodeBarang());
+                if (!rs.next()) {
+                    System.out.println(
+                        "Transaksi tidak ditemukan, belum lunas, "
+                        + "atau sudah lewat 2 hari (batas retur)."
+                    );
+                    return false;
+                }
 
-                try (ResultSet rs = cek.executeQuery()) {
+                int jumlahBeli = rs.getInt("jumlah");
+                int jumlahSudahDiretur =
+                    rs.getInt("jumlah_retur");
 
-                    if (!rs.next()) {
-                        System.out.println(
-                            "Transaksi tidak ditemukan, belum lunas, "
-                            + "atau sudah lewat 2 hari (batas retur)."
-                        );
-                        return false;
-                    }
+                if (retur.getJumlah() <= 0 ||
+                    retur.getJumlah() >
+                    jumlahBeli - jumlahSudahDiretur) {
 
-                    int jumlahBeli = rs.getInt("jumlah");
-                    int jumlahSudahDiretur =
-                        rs.getInt("jumlah_retur");
-
-                    if (retur.getJumlah() <= 0 ||
-                        retur.getJumlah() >
-                        jumlahBeli - jumlahSudahDiretur) {
-
-                        System.out.println(
-                            "Jumlah retur melebihi jumlah pembelian!"
-                        );
-                        return false;
-                    }
+                    System.out.println(
+                        "Jumlah retur melebihi jumlah pembelian!"
+                    );
+                    return false;
                 }
             }
+        }
 
-            try (PreparedStatement ps =
-                    conn.prepareStatement(insertSQL)) {
+        try (PreparedStatement ps =
+                conn.prepareStatement(insertSQL)) {
 
-                String noRetur =
-                    "RET-" + UUID.randomUUID()
-                    .toString().substring(0, 8).toUpperCase();
+            String noRetur =
+                "RET-" + UUID.randomUUID()
+                .toString().substring(0, 8).toUpperCase();
 
-                ps.setString(1, noRetur);
-                ps.setInt(2, retur.getTransaksiId());
-                ps.setString(3, retur.getKodeBarang());
-                ps.setInt(4, retur.getJumlah());
-                ps.setString(5, retur.getAlasan());
-                ps.setString(6, retur.getTindakan());
-                ps.setBoolean(7, retur.isLayakJual());
+            ps.setString(1, noRetur);
+            ps.setInt(2, retur.getTransaksiId());
+            ps.setString(3, retur.getKodeBarang());
+            ps.setInt(4, retur.getJumlah());
+            ps.setString(5, retur.getAlasan());
+            ps.setString(6, retur.getTindakan());
+            ps.setBoolean(7, retur.isLayakJual());
 
-                return ps.executeUpdate() > 0;
-            }
-
-        } catch (SQLException e) {
-            System.out.println(
-                "Gagal menyimpan retur: " + e.getMessage()
-            );
-            return false;
+            return ps.executeUpdate() > 0;
         }
     }
 
@@ -154,14 +164,34 @@ public class ReturService {
     }
 
     /**
-     * Menyetujui retur. Bila barang layak jual, stok dikembalikan.
-     * Mengembalikan false bila retur tidak ditemukan atau sudah diproses.
+     * Menyetujui retur tanpa menentukan barang pengganti. Untuk retur
+     * tukar barang, pengganti default adalah barang yang sama dengan
+     * jumlah yang sama.
      */
     public boolean setujuiRetur(int returId, int disetujuiOlehId) {
+        return setujuiRetur(returId, disetujuiOlehId, null, 0);
+    }
+
+    /**
+     * Menyetujui retur dan memproses dampaknya secara transaksional:
+     * - stok bertambah hanya jika barang layak jual;
+     * - barang tidak layak jual dicatat sebagai kerugian;
+     * - uang kembali dihitung dari harga jual dikurangi proporsi diskon;
+     * - tukar barang mengurangi stok barang pengganti.
+     */
+    public boolean setujuiRetur(int returId, int disetujuiOlehId,
+            String kodePengganti, int jumlahPengganti) {
 
         String select =
-            "SELECT kode_barang, jumlah, layak_jual, status "
-            + "FROM retur WHERE id = ?";
+            "SELECT r.kode_barang, r.jumlah, r.tindakan, r.layak_jual, "
+            + "r.status, r.alasan, dt.harga_satuan, dt.harga_beli, "
+            + "t.subtotal, t.diskon "
+            + "FROM retur r "
+            + "JOIN transaksi t ON t.id = r.transaksi_id "
+            + "JOIN detail_transaksi dt "
+            + "ON dt.transaksi_id = r.transaksi_id "
+            + "AND dt.kode_barang = r.kode_barang "
+            + "WHERE r.id = ? FOR UPDATE";
 
         try (Connection conn = Koneksi.getConnection()) {
 
@@ -169,59 +199,164 @@ public class ReturService {
                 return false;
             }
 
-            String kodeBarang;
-            int jumlah;
-            boolean layakJual;
-            String status;
-
-            try (PreparedStatement ps = conn.prepareStatement(select)) {
-                ps.setInt(1, returId);
-
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) {
-                        return false;
-                    }
-                    kodeBarang = rs.getString("kode_barang");
-                    jumlah = rs.getInt("jumlah");
-                    layakJual = rs.getBoolean("layak_jual");
-                    status = rs.getString("status");
-                }
-            }
-
-            if (!"menunggu".equals(status)) {
-                return false;
-            }
-
             conn.setAutoCommit(false);
 
             try {
+                String kodeBarang;
+                String tindakan;
+                String alasan;
+                int jumlah;
+                boolean layakJual;
+                double hargaSatuan;
+                double hargaBeli;
+                double subtotal;
+                double diskon;
+
+                try (PreparedStatement ps = conn.prepareStatement(select)) {
+                    ps.setInt(1, returId);
+
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return false;
+                        }
+
+                        if (!"menunggu".equals(rs.getString("status"))) {
+                            conn.rollback();
+                            return false;
+                        }
+
+                        kodeBarang = rs.getString("kode_barang");
+                        jumlah = rs.getInt("jumlah");
+                        tindakan = rs.getString("tindakan");
+                        layakJual = rs.getBoolean("layak_jual");
+                        alasan = rs.getString("alasan");
+                        hargaSatuan = rs.getDouble("harga_satuan");
+                        hargaBeli = rs.getDouble("harga_beli");
+                        subtotal = rs.getDouble("subtotal");
+                        diskon = rs.getDouble("diskon");
+                    }
+                }
+
+                boolean tukarBarang = "tukar_barang".equals(tindakan);
+                String kodeGanti = kodeBarang;
+                int jumlahGanti = jumlah;
+
+                if (tukarBarang) {
+                    if (kodePengganti != null
+                            && !kodePengganti.trim().isEmpty()) {
+                        kodeGanti = kodePengganti.trim();
+                    }
+                    if (jumlahPengganti > 0) {
+                        jumlahGanti = jumlahPengganti;
+                    }
+                }
+
+                double nominalKembali = 0;
+
+                if (!tukarBarang) {
+                    double nilaiJual = hargaSatuan * jumlah;
+                    double proporsi = subtotal > 0
+                            ? nilaiJual / subtotal : 0;
+                    double potonganDiskon = diskon * proporsi;
+                    nominalKembali = Math.max(0,
+                            Math.round((nilaiJual - potonganDiskon)
+                                    * 100.0) / 100.0);
+                }
+
+                if (layakJual) {
+                    String updateStok =
+                        "UPDATE barang SET stok = stok + ? "
+                        + "WHERE kode = ?";
+
+                    try (PreparedStatement ps =
+                            conn.prepareStatement(updateStok)) {
+                        ps.setInt(1, jumlah);
+                        ps.setString(2, kodeBarang);
+
+                        if (ps.executeUpdate() != 1) {
+                            conn.rollback();
+                            return false;
+                        }
+                    }
+                }
+
+                if (tukarBarang) {
+                    String cekStok =
+                        "SELECT stok FROM barang WHERE kode = ? FOR UPDATE";
+
+                    try (PreparedStatement ps =
+                            conn.prepareStatement(cekStok)) {
+                        ps.setString(1, kodeGanti);
+
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()
+                                    || rs.getInt("stok") < jumlahGanti) {
+                                conn.rollback();
+                                return false;
+                            }
+                        }
+                    }
+
+                    String kurangiStok =
+                        "UPDATE barang SET stok = stok - ? "
+                        + "WHERE kode = ?";
+
+                    try (PreparedStatement ps =
+                            conn.prepareStatement(kurangiStok)) {
+                        ps.setInt(1, jumlahGanti);
+                        ps.setString(2, kodeGanti);
+
+                        if (ps.executeUpdate() != 1) {
+                            conn.rollback();
+                            return false;
+                        }
+                    }
+                }
+
+                if (!layakJual) {
+                    String insertKerugian =
+                        "INSERT INTO kerugian "
+                        + "(retur_id, kode_barang, jumlah, nilai, keterangan) "
+                        + "VALUES (?, ?, ?, ?, ?)";
+
+                    try (PreparedStatement ps =
+                            conn.prepareStatement(insertKerugian)) {
+                        ps.setInt(1, returId);
+                        ps.setString(2, kodeBarang);
+                        ps.setInt(3, jumlah);
+                        ps.setDouble(4, hargaBeli * jumlah);
+                        ps.setString(5, "Retur tidak layak jual: " + alasan);
+                        ps.executeUpdate();
+                    }
+                }
+
                 String updateRetur =
                     "UPDATE retur SET status = 'disetujui', "
-                    + "disetujui_oleh = ? "
+                    + "disetujui_oleh = ?, nominal_kembali = ?, "
+                    + "kode_pengganti = ?, jumlah_pengganti = ?, "
+                    + "diproses_pada = NOW() "
                     + "WHERE id = ? AND status = 'menunggu'";
 
                 try (PreparedStatement ps =
                         conn.prepareStatement(updateRetur)) {
 
                     ps.setInt(1, disetujuiOlehId);
-                    ps.setInt(2, returId);
+                    ps.setDouble(2, nominalKembali);
+
+                    if (tukarBarang) {
+                        ps.setString(3, kodeGanti);
+                        ps.setInt(4, jumlahGanti);
+                    } else {
+                        ps.setNull(3, java.sql.Types.VARCHAR);
+                        ps.setNull(4, java.sql.Types.INTEGER);
+                    }
+
+                    ps.setInt(5, returId);
 
                     if (ps.executeUpdate() != 1) {
                         conn.rollback();
                         return false;
-                    }
-                }
-
-                if (layakJual) {
-                    String updateStok =
-                        "UPDATE barang SET stok = stok + ?, "
-                        + "aktif = 'masih ada' WHERE kode = ?";
-
-                    try (PreparedStatement ps =
-                            conn.prepareStatement(updateStok)) {
-                        ps.setInt(1, jumlah);
-                        ps.setString(2, kodeBarang);
-                        ps.executeUpdate();
                     }
                 }
 

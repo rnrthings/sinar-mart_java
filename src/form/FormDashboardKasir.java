@@ -1,178 +1,217 @@
 package form;
 
-public class FormDashboardKasir extends javax.swing.JFrame {
-    
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(FormDashboardKasir.class.getName());
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.WindowConstants;
+
+/**
+ * Dashboard kasir dalam satu jendela: daftar modul (Transaksi,
+ * Riwayat, Shift, Retur) dan halaman ringkasan. Setiap modul punya tab
+ * sendiri; tombol modul di halaman ringkasan membuka tabnya.
+ */
+public class FormDashboardKasir extends JFrame {
+
+    static final String MODUL_RINGKASAN = "Ringkasan";
+    static final String MODUL_TRANSAKSI = "Transaksi Kasir";
+    static final String MODUL_RIWAYAT = "Riwayat Transaksi";
+    static final String MODUL_SHIFT = "Shift Kasir";
+    static final String MODUL_RETUR = "Retur Barang";
+
+    private final PanelDashboard panel = new PanelDashboard();
+
+    /** Aksi tiap modul; tombol di halaman ringkasan memanggilnya. */
+    private final java.util.Map<String, java.util.List<JButton>>
+        aksi = new java.util.LinkedHashMap<>();
 
     public FormDashboardKasir() {
-        initComponents();
-        setLocationRelativeTo(null);
+
+        if (!service.Akses.pastikan(this,
+                service.LoginService.PERAN_KASIR,
+                service.LoginService.PERAN_PEMILIK)) {
+            dispose();
+            return;
+        }
+
         setTitle("Sinar Mart - Dashboard Kasir");
-        tampilkanStatusServer();
+        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setSize(780, 520);
+        setLocationRelativeTo(null);
+
+        setContentPane(panel);
+        panel.setAksiKeluar(this::keluarDashboard);
+        initAksi();
+        bangunTab();
+        panel.pilihModul(MODUL_RINGKASAN);
     }
-    
-    public static String getStatusServer() {
-    return FormTransaksiKasir.getStatusServer();
-}
-
-    private void tampilkanStatusServer() {
-    String status = getStatusServer();
-    lblStatusServer.setText("Server: " + status);
-}
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
-
-        jLabel1 = new javax.swing.JLabel();
-        jLabel2 = new javax.swing.JLabel();
-        btnTransaksi = new javax.swing.JButton();
-        btnRiwayat = new javax.swing.JButton();
-        jButton3 = new javax.swing.JButton();
-        btnShift = new javax.swing.JButton();
-        lblStatusServer = new javax.swing.JLabel();
-
-        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-
-        jLabel1.setText("SINARMART");
-
-        jLabel2.setText("Kasir: Rina");
-
-        btnTransaksi.setText("Transaksi");
-        btnTransaksi.addActionListener(this::btnTransaksiActionPerformed);
-
-        btnRiwayat.setText("Riwayat");
-        btnRiwayat.addActionListener(this::btnRiwayatActionPerformed);
-
-        jButton3.setText("Log Out");
-        jButton3.addActionListener(this::btnLogoutActionPerformed);
-
-        btnShift.setText("Shift");
-        btnShift.addActionListener(this::btnShiftActionPerformed);
-
-        lblStatusServer.setText("Status Server");
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(158, 158, 158)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                            .addComponent(jButton3, javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(jLabel1, javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(javax.swing.GroupLayout.Alignment.LEADING, layout.createSequentialGroup()
-                                .addGap(6, 6, 6)
-                                .addComponent(jLabel2)
-                                .addGap(68, 68, 68)
-                                .addComponent(lblStatusServer))))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(73, 73, 73)
-                        .addComponent(btnTransaksi)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnRiwayat, javax.swing.GroupLayout.PREFERRED_SIZE, 78, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(btnShift)))
-                .addContainerGap(46, Short.MAX_VALUE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(jLabel1)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jLabel2)
-                        .addGap(55, 55, 55)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(btnRiwayat)
-                            .addComponent(btnTransaksi)
-                            .addComponent(btnShift))
-                        .addGap(18, 18, 18)
-                        .addComponent(jButton3))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGap(14, 14, 14)
-                        .addComponent(lblStatusServer)))
-                .addContainerGap(137, Short.MAX_VALUE))
-        );
-
-        pack();
-    }// </editor-fold>//GEN-END:initComponents
-
-    private void btnTransaksiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnTransaksiActionPerformed
-    FormTransaksiKasir formTransaksi = new FormTransaksiKasir();
-
-    formTransaksi.setLocationRelativeTo(null);
-    formTransaksi.setVisible(true);
-
-    this.dispose();
-    }//GEN-LAST:event_btnTransaksiActionPerformed
-
-    private void btnShiftActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnShiftActionPerformed
-    FormShiftKasir form = new FormShiftKasir();
-    form.setLocationRelativeTo(this);
-    form.setVisible(true);
-
-    this.dispose();
-    }//GEN-LAST:event_btnShiftActionPerformed
-
-    private void btnLogoutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnLogoutActionPerformed
-    int pilihan = javax.swing.JOptionPane.showConfirmDialog(
-        this,
-        "Yakin ingin log out?",
-        "Konfirmasi Log Out",
-        javax.swing.JOptionPane.YES_NO_OPTION
-    );
-
-    if (pilihan == javax.swing.JOptionPane.YES_OPTION) {
-        new FormLogin().setVisible(true);
-        this.dispose();
-    }
-    }//GEN-LAST:event_btnLogoutActionPerformed
-
-    private void btnRiwayatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRiwayatActionPerformed
-    FormRiwayatTransaksi formRiwayat = new FormRiwayatTransaksi();
-
-    formRiwayat.setLocationRelativeTo(null);
-    formRiwayat.setVisible(true);
-
-    this.dispose();
-    }//GEN-LAST:event_btnRiwayatActionPerformed
 
     /**
-     * @param args the command line arguments
+     * Keluar dari dashboard: konfirmasi, bersihkan sesi, tutup jendela
+     * ini, dan kembali ke halaman login.
      */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
+    private void keluarDashboard() {
+        int pilihan = JOptionPane.showConfirmDialog(
+            this,
+            "Apakah kamu yakin ingin keluar?",
+            "Konfirmasi Keluar",
+            JOptionPane.YES_NO_OPTION);
 
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(() -> new FormDashboardKasir().setVisible(true));
+        if (pilihan == JOptionPane.YES_OPTION) {
+            service.Sesi.keluar();
+            dispose();
+            java.awt.EventQueue.invokeLater(
+                () -> new FormLogin().setVisible(true));
+        }
     }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton btnRiwayat;
-    private javax.swing.JButton btnShift;
-    private javax.swing.JButton btnTransaksi;
-    private javax.swing.JButton jButton3;
-    private javax.swing.JLabel jLabel1;
-    private javax.swing.JLabel jLabel2;
-    private javax.swing.JLabel lblStatusServer;
-    // End of variables declaration//GEN-END:variables
+    public static String getStatusServer() {
+        return FormTransaksiKasir.getStatusServer();
+    }
+
+    // ---------------------------------------------------------------
+    // Isi tab
+    // ---------------------------------------------------------------
+
+    private void initAksi() {
+        aksi.put(MODUL_RINGKASAN, java.util.List.of(
+            btn("Transaksi Baru", () -> this.bukaTransaksi()),
+            btn("Riwayat Transaksi", () -> this.bukaRiwayat()),
+            btn("Buka / Tutup Shift", () -> this.bukaShift()),
+            btn("Buat Retur", () -> this.bukaRetur())));
+
+        aksi.put(MODUL_TRANSAKSI, java.util.List.of(
+            btn("Buka Transaksi Baru", () -> this.bukaTransaksi()),
+            btn("Status Server & Kirim Antrean", () -> this.cekServer())));
+
+        aksi.put(MODUL_RIWAYAT, java.util.List.of(
+            btn("Buka Riwayat Transaksi", () -> this.bukaRiwayat())));
+
+        aksi.put(MODUL_SHIFT, java.util.List.of(
+            btn("Buka / Tutup Shift", () -> this.bukaShift())));
+
+        aksi.put(MODUL_RETUR, java.util.List.of(
+            btn("Buat Retur Barang", () -> this.bukaRetur())));
+    }
+
+    private void bangunTab() {
+        panel.tambahModul(MODUL_RINGKASAN, halamanRingkasan());
+        panel.tambahModul(MODUL_TRANSAKSI, halamanModul(MODUL_TRANSAKSI,
+            "Transaksi Kasir", "Keranjang dan struk transaksi penjualan."));
+        panel.tambahModul(MODUL_RIWAYAT, halamanModul(MODUL_RIWAYAT,
+            "Riwayat Transaksi",
+            "Transaksi tersimpan di data lokal, status kirim, dan tombol "
+            + "mengirim ulang antrean."));
+        panel.tambahModul(MODUL_SHIFT, halamanModul(MODUL_SHIFT,
+            "Shift Kasir",
+            "Buka shift dengan modal awal, tutup shift dengan uang fisik, "
+            + "dan lihat rekap serta selisih kas."));
+        panel.tambahModul(MODUL_RETUR, halamanModul(MODUL_RETUR,
+            "Retur Barang",
+            "Ajukan retur barang dari transaksi yang sudah lunas."));
+    }
+
+    private JPanel halamanRingkasan() {
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        JLabel judul = new JLabel("Halaman Utama Kasir");
+        judul.setFont(judul.getFont().deriveFont(
+            java.awt.Font.BOLD, 16f));
+
+        JPanel baris = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        baris.add(kartu("Server", getStatusServer()));
+        baris.add(kartu("Modal Laci", "Belum ada data shift aktif"));
+        baris.add(kartu("Peran", "Kasir"));
+
+        JPanel tombol = panelTombol(aksi.get(MODUL_RINGKASAN));
+
+        panel.add(judul, BorderLayout.NORTH);
+        panel.add(baris, BorderLayout.CENTER);
+        panel.add(tombol, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private JPanel halamanModul(String label, String judul,
+            String penjelasan) {
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+
+        JPanel isi = new JPanel(new BorderLayout(0, 12));
+        isi.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
+
+        JLabel labelJudul = new JLabel(judul);
+        labelJudul.setFont(labelJudul.getFont().deriveFont(
+            java.awt.Font.BOLD, 15f));
+        isi.add(labelJudul, BorderLayout.NORTH);
+
+        JLabel penjelas = new JLabel(penjelasan);
+        penjelas.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
+
+        JPanel tombol = panelTombol(aksi.get(label));
+        isi.add(penjelas, BorderLayout.CENTER);
+        isi.add(tombol, BorderLayout.SOUTH);
+
+        panel.add(isi, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private JPanel kartu(String label, String nilai) {
+        JPanel kartu = new JPanel(new BorderLayout(0, 2));
+        kartu.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new java.awt.Color(0xC8CDD4)),
+            BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+        kartu.setPreferredSize(new java.awt.Dimension(150, 54));
+
+        JLabel lblLabel = new JLabel(label);
+        lblLabel.setForeground(new java.awt.Color(0x555555));
+        JLabel lblNilai = new JLabel(nilai);
+
+        kartu.add(lblLabel, BorderLayout.NORTH);
+        kartu.add(lblNilai, BorderLayout.CENTER);
+        return kartu;
+    }
+
+    private JPanel panelTombol(java.util.List<JButton> tombol) {
+        return panel.panelTombol(tombol);
+    }
+
+    private JButton btn(String teks, Runnable aksi) {
+        return panel.tombol(teks, aksi);
+    }
+
+    // ---------------------------------------------------------------
+    // Aksi
+    // ---------------------------------------------------------------
+
+    private void bukaTransaksi() {
+        new FormTransaksiKasir().setVisible(true);
+        dispose();
+    }
+
+    private void bukaRiwayat() {
+        new FormRiwayatTransaksi().setVisible(true);
+    }
+
+    private void bukaShift() {
+        new FormShiftKasir().setVisible(true);
+    }
+
+    private void bukaRetur() {
+        new FormReturBarang().setVisible(true);
+    }
+
+    private void cekServer() {
+        JOptionPane.showMessageDialog(this,
+            "Status server: " + getStatusServer() + "\n"
+            + "Transaksi yang belum terkirim masuk antrean dan "
+            + "dikirim ulang saat server online.",
+            "Status Server", JOptionPane.INFORMATION_MESSAGE);
+    }
 }

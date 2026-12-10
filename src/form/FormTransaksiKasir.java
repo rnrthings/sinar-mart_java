@@ -100,6 +100,13 @@ public class FormTransaksiKasir extends JFrame {
 
         super("Sinar Mart - Transaksi Kasir");
 
+        if (!service.Akses.pastikan(this,
+                service.LoginService.PERAN_KASIR,
+                service.LoginService.PERAN_PEMILIK)) {
+            dispose();
+            return;
+        }
+
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
         bangunTampilan();
@@ -280,6 +287,9 @@ public class FormTransaksiKasir extends JFrame {
         panel.setBorder(
             BorderFactory.createEmptyBorder(0, 10, 8, 10));
 
+        JButton btnUbah = new JButton("Ubah Jumlah");
+        btnUbah.addActionListener(e -> ubahJumlahItem());
+
         JButton btnHapus = new JButton("Batalkan Item");
         btnHapus.addActionListener(e -> batalkanItem());
 
@@ -289,6 +299,7 @@ public class FormTransaksiKasir extends JFrame {
         JButton btnKembali = new JButton("Kembali");
         btnKembali.addActionListener(e -> kembaliKeDashboard());
 
+        panel.add(btnUbah);
         panel.add(btnHapus);
         panel.add(btnBayar);
         panel.add(btnKembali);
@@ -400,6 +411,64 @@ public class FormTransaksiKasir extends JFrame {
         txtKode.requestFocusInWindow();
     }
 
+    private void ubahJumlahItem() {
+
+        int baris = tabel.getSelectedRow();
+
+        if (baris == -1) {
+            JOptionPane.showMessageDialog(this,
+                "Pilih barang pada keranjang yang ingin diubah jumlahnya!",
+                "Belum Ada Pilihan",
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String kode = modelTabel.getValueAt(baris, 0).toString();
+        int jumlahLama = ((Number) modelTabel.getValueAt(baris, 3)).intValue();
+
+        int stok = jumlahLama;
+
+        for (DetailTransaksi detail : transaksi.getDaftarBarang()) {
+            if (detail.getBarang().getKode().equals(kode)) {
+                stok = detail.getBarang().getStok();
+                break;
+            }
+        }
+
+        int maksimum = Math.max(stok, jumlahLama);
+
+        JSpinner spinner = new JSpinner(
+            new SpinnerNumberModel(jumlahLama, 1, maksimum, 1));
+
+        Object[] pesan = {"Jumlah baru untuk " + kode + ":", spinner};
+
+        int pilihan = JOptionPane.showConfirmDialog(this, pesan,
+            "Ubah Jumlah",
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.QUESTION_MESSAGE);
+
+        if (pilihan != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        try {
+            transaksi.ubahJumlah(kode, (int) spinner.getValue());
+            segarkanKeranjang();
+
+            if (baris < tabel.getRowCount()) {
+                tabel.setRowSelectionInterval(baris, baris);
+            }
+
+        } catch (IllegalArgumentException
+                | IllegalStateException e) {
+
+            JOptionPane.showMessageDialog(this,
+                e.getMessage(),
+                "Gagal Mengubah Jumlah",
+                JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void batalkanItem() {
 
         int baris = tabel.getSelectedRow();
@@ -413,6 +482,16 @@ public class FormTransaksiKasir extends JFrame {
         }
 
         String kode = modelTabel.getValueAt(baris, 0).toString();
+
+        int pilihan = JOptionPane.showConfirmDialog(this,
+            "Apakah anda yakin ingin membatalkan item?",
+            "Konfirmasi Batal Item",
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE);
+
+        if (pilihan != JOptionPane.YES_OPTION) {
+            return;
+        }
 
         try {
             transaksi.hapusBarang(kode);
@@ -512,8 +591,6 @@ public class FormTransaksiKasir extends JFrame {
                 JOptionPane.ERROR_MESSAGE);
             return;
         }
-
-        // Stok database diperbarui oleh trigger transaksi.
 
         // Kirim ke server; bila gagal masuk antrean
         String statusKirim = kirimKeServer(transaksi);

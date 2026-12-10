@@ -12,6 +12,14 @@ public class FormReturBarang extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(FormReturBarang.class.getName());
 
     public FormReturBarang() {
+
+        if (!service.Akses.pastikan(this,
+                service.LoginService.PERAN_KASIR,
+                service.LoginService.PERAN_PEMILIK)) {
+            dispose();
+            return;
+        }
+
         initComponents();
     }
     
@@ -130,7 +138,7 @@ public class FormReturBarang extends javax.swing.JFrame {
 
         cmbBarang.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
 
-        cmbTindakan.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "uang_kembali", "tukar_uang" }));
+        cmbTindakan.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "uang_kembali", "tukar_barang" }));
 
         txtAlasan.setColumns(20);
         txtAlasan.setRows(5);

@@ -148,21 +148,17 @@ public class Transaksi {
         );
     }
 
-    public double hitungSubtotal() {
+        public double hitungSubtotal() {
 
-        double subtotal = 0;
+            double subtotal = 0;
 
-        for (DetailTransaksi detail : daftarBarang) {
-            subtotal += detail.getSubtotal();
+            for (DetailTransaksi detail : daftarBarang) {
+                subtotal += detail.getSubtotal();
+            }
+
+            return subtotal;
         }
 
-        return subtotal;
-    }
-
-    /**
-     * Diskon 5% hanya bila subtotal LEBIH DARI Rp100.000.
-     * Tepat Rp100.000 tidak mendapat diskon (aturan bisnis 3).
-     */
     public double hitungDiskon() {
 
         double subtotal = hitungSubtotal();

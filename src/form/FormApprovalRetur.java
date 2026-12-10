@@ -24,6 +24,13 @@ public class FormApprovalRetur extends JFrame {
 
     public FormApprovalRetur(int approverId) {
         this.approverId = approverId;
+
+        if (!service.Akses.pastikan(this,
+                service.LoginService.PERAN_PEMILIK)) {
+            dispose();
+            return;
+        }
+
         setTitle("Sinar Mart - Persetujuan Retur");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setSize(900, 400);
@@ -83,6 +90,14 @@ public class FormApprovalRetur extends JFrame {
         }
     }
 
+    private String nilaiTerpilih(int kolom) {
+        int baris = tabel.getSelectedRow();
+        if (baris < 0) {
+            return "";
+        }
+        return String.valueOf(model.getValueAt(baris, kolom));
+    }
+
     private void proses(boolean setujui) {
         int id = idTerpilih();
         if (id < 0) {
@@ -99,8 +114,53 @@ public class FormApprovalRetur extends JFrame {
             return;
         }
 
+        String kodePengganti = null;
+        int jumlahPengganti = 0;
+
+        if (setujui && "tukar_barang".equals(nilaiTerpilih(6))) {
+
+            String kode = JOptionPane.showInputDialog(this,
+                    "Kode barang pengganti:",
+                    nilaiTerpilih(3));
+
+            if (kode == null) {
+                return;
+            }
+
+            if (kode.trim().isEmpty()) {
+                JOptionPane.showMessageDialog(this,
+                        "Kode barang pengganti wajib diisi!");
+                return;
+            }
+
+            String jumlah = JOptionPane.showInputDialog(this,
+                    "Jumlah barang pengganti:",
+                    nilaiTerpilih(5));
+
+            if (jumlah == null) {
+                return;
+            }
+
+            try {
+                jumlahPengganti = Integer.parseInt(jumlah.trim());
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(this,
+                        "Jumlah pengganti harus berupa angka!");
+                return;
+            }
+
+            if (jumlahPengganti <= 0) {
+                JOptionPane.showMessageDialog(this,
+                        "Jumlah pengganti harus lebih dari 0!");
+                return;
+            }
+
+            kodePengganti = kode.trim();
+        }
+
         boolean berhasil = setujui
-                ? returService.setujuiRetur(id, approverId)
+                ? returService.setujuiRetur(
+                        id, approverId, kodePengganti, jumlahPengganti)
                 : returService.tolakRetur(id, approverId);
 
         if (berhasil) {

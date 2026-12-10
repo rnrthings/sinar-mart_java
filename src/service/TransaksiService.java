@@ -38,6 +38,7 @@ public class TransaksiService {
                 "Diskon",
                 "Total",
                 "Metode",
+                "Status",
                 "Status Kirim"
             }, 0
         ) {
@@ -62,6 +63,7 @@ public class TransaksiService {
                 PenyimpananLokal.angka(baris, "diskon"),
                 PenyimpananLokal.angka(baris, "total"),
                 PenyimpananLokal.teks(baris, "metode"),
+                statusTampil(baris),
                 "TERKIRIM".equals(
                     PenyimpananLokal.teks(baris, "statusKirim"))
                     ? "Terkirim"
@@ -70,6 +72,52 @@ public class TransaksiService {
         }
 
         return model;
+    }
+
+    /** Status transaksi; data lama tanpa status dianggap lunas. */
+    private static String statusTampil(Map<String, Object> baris) {
+
+        String status = PenyimpananLokal.teks(baris, "status");
+
+        if (status.isEmpty() || Transaksi.STATUS_LUNAS.equals(status)) {
+            return "Lunas";
+        }
+
+        return "Belum lunas";
+    }
+
+    /**
+     * Menghapus transaksi lokal berdasarkan nomor transaksinya.
+     * Hanya transaksi yang belum lunas yang boleh dihapus.
+     *
+     * @return false bila transaksi tidak ditemukan.
+     * @throws IllegalStateException bila transaksi sudah lunas.
+     */
+    public boolean hapusTransaksi(String noTransaksi) {
+
+        for (Map<String, Object> baris
+                : penyimpanan.semuaTransaksi()) {
+
+            if (!noTransaksi.equals(
+                    PenyimpananLokal.teks(baris, "no"))) {
+                continue;
+            }
+
+            String status = PenyimpananLokal.teks(baris, "status");
+
+            if (status.isEmpty()
+                    || Transaksi.STATUS_LUNAS.equals(status)) {
+                throw new IllegalStateException(
+                    "Transaksi yang sudah lunas tidak boleh dihapus. "
+                    + "Koreksi hanya melalui retur."
+                );
+            }
+
+            return penyimpanan.hapusTransaksi(
+                PenyimpananLokal.teks(baris, "kunci"));
+        }
+
+        return false;
     }
 
     /**
@@ -136,16 +184,21 @@ public class TransaksiService {
 
         String sqlTransaksi =
             "INSERT INTO transaksi "
-            + "(no_transaksi, kunci_idempoten, shift_id, "
+            + "(no_transaksi, kunci_idempoten, shift_id, waktu, "
             + "subtotal, diskon, total, metode_bayar, "
             + "nominal_bayar, kembalian, status) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'lunas')";
+            + "VALUES (?, ?, ?, NOW(), ?, ?, ?, ?, ?, ?, 'lunas')";
 
         String sqlDetail =
             "INSERT INTO detail_transaksi "
             + "(transaksi_id, kode_barang, jumlah, "
             + "harga_satuan, harga_beli) "
             + "VALUES (?, ?, ?, ?, ?)";
+
+        // Stok dikurangi di sini karena tidak ada trigger pengurang stok.
+        String sqlStok =
+            "UPDATE barang SET stok = stok - ? "
+            + "WHERE kode = ? AND stok >= ?";
 
         try (Connection conn = Koneksi.getConnection()) {
 
@@ -238,6 +291,29 @@ public class TransaksiService {
                                 detail.getBarang().getHargaBeli());
 
                         detailPS.executeUpdate();
+                    }
+                }
+
+                try (PreparedStatement stokPS =
+                        conn.prepareStatement(sqlStok)) {
+
+                    for (DetailTransaksi detail : daftar) {
+
+                        int jumlah = detail.getJumlah();
+                        String kode = detail.getBarang().getKode();
+
+                        stokPS.setInt(1, jumlah);
+                        stokPS.setString(2, kode);
+                        stokPS.setInt(3, jumlah);
+
+                        if (stokPS.executeUpdate() != 1) {
+                            conn.rollback();
+                            System.out.println(
+                                "Transaksi tetap tersimpan lokal. "
+                                + "Stok " + kode + " tidak mencukupi."
+                            );
+                            return false;
+                        }
                     }
                 }
 

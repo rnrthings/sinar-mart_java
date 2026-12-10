@@ -7,7 +7,7 @@ import javax.swing.UIManager;
  * Titik masuk aplikasi Sinar Mart POS.
  *
  * Akun demo (dipakai saat database tidak tersedia):
- * rina / kasir123, admin / admin123, pemilik / pemilik123.
+ * pemilik, rina, admin_gudang — semuanya berpassword uji12345.
  */
 public class Main {
 
