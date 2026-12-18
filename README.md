@@ -84,5 +84,6 @@ Berkas hasil uji ada di `test/`:
 
 ## Catatan
 
-- Skema database tidak diubah. Pengurangan stok dijalankan di `service.TransaksiService.simpanTransaksi`.
+- Pengurangan stok dijalankan di `service.TransaksiService.simpanTransaksi`.
+- Jalankan `sql/perubahan_p1.sql` untuk menambah kolom `transaksi.nomor_referensi` dan tabel `permintaan_harga`.
 - Jangan ubah `src/koneksi/Koneksi.java` bila tidak perlu.

@@ -22,6 +22,7 @@ import javax.swing.WindowConstants;
 public class FormDashboardPemilik extends JFrame {
 
     static final String MODUL_RINGKASAN = "Ringkasan";
+    static final String MODUL_BARANG = "Kelola Barang";
     static final String MODUL_LAPORAN = "Laporan";
     static final String MODUL_SHIFT = "Shift Kasir";
     static final String MODUL_RETUR = "Persetujuan Retur";
@@ -63,6 +64,8 @@ public class FormDashboardPemilik extends JFrame {
 
     private void initAksi() {
         aksi.put(MODUL_RINGKASAN, java.util.List.of(
+            btn("Daftar Barang Baru", () -> this.bukaPendaftaranBarang()),
+            btn("Kelola Harga & Stok Barang", () -> this.bukaKelolaBarang()),
             btn("Laporan", () -> this.bukaLaporan()),
             btn("Shift", () -> this.bukaShift()),
             btn("Persetujuan Retur", () -> this.bukaRetur()),
@@ -70,6 +73,10 @@ public class FormDashboardPemilik extends JFrame {
             btn("Verifikasi Penerimaan", () -> this.bukaVerifikasi()),
             btn("Dugaan Duplikat", () -> this.bukaDuplikat()),
             btn("Riwayat Transaksi", () -> this.bukaRiwayat())));
+
+        aksi.put(MODUL_BARANG, java.util.List.of(
+            btn("Daftar Barang Baru", () -> this.bukaPendaftaranBarang()),
+            btn("Kelola Harga & Stok Barang", () -> this.bukaKelolaBarang())));
 
         aksi.put(MODUL_LAPORAN, java.util.List.of(
             btn("Buka Laporan", () -> this.bukaLaporan())));
@@ -95,6 +102,10 @@ public class FormDashboardPemilik extends JFrame {
 
     private void bangunTab() {
         panel.tambahModul(MODUL_RINGKASAN, halamanRingkasan());
+        panel.tambahModul(MODUL_BARANG, halamanModul(MODUL_BARANG,
+            "Kelola Barang",
+            "Daftarkan barang baru, atur harga jual dan stok minimum barang, "
+            + "serta nonaktifkan barang yang tidak dijual lagi."));
         panel.tambahModul(MODUL_LAPORAN, halamanModul(MODUL_LAPORAN,
             "Laporan Penjualan & Laba Kotor",
             "Rekap omzet per periode, komposisi metode bayar, produk "
@@ -131,7 +142,7 @@ public class FormDashboardPemilik extends JFrame {
         JPanel baris = new JPanel(new GridLayout(0, 3, 8, 8));
         baris.add(kartu("Peran", "Pemilik"));
         baris.add(kartu("Status Server", getStatusServer()));
-        baris.add(kartu("Jumlah Modul", "8 modul"));
+        baris.add(kartu("Jumlah Modul", "9 modul"));
 
         panel.add(judul, BorderLayout.NORTH);
         panel.add(baris, BorderLayout.CENTER);
@@ -192,6 +203,14 @@ public class FormDashboardPemilik extends JFrame {
     // ---------------------------------------------------------------
     // Aksi
     // ---------------------------------------------------------------
+
+    private void bukaPendaftaranBarang() {
+        new FormMasterBarang().setVisible(true);
+    }
+
+    private void bukaKelolaBarang() {
+        new FormKelolaBarang().setVisible(true);
+    }
 
     private void bukaLaporan() {
         new FormLaporan().setVisible(true);

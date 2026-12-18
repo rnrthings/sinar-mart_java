@@ -132,6 +132,21 @@ public class TransaksiService {
             double nominalBayar,
             String kunciIdempoten) {
 
+        return simpanTransaksi(transaksi, shiftId, metodeBayar,
+                nominalBayar, kunciIdempoten, "");
+    }
+
+    /**
+     * Menyimpan transaksi ke database beserta nomor referensi QRIS/transfer.
+     */
+    public boolean simpanTransaksi(
+            Transaksi transaksi,
+            int shiftId,
+            String metodeBayar,
+            double nominalBayar,
+            String kunciIdempoten,
+            String nomorReferensi) {
+
         if (transaksi == null) {
             return false;
         }
@@ -186,8 +201,9 @@ public class TransaksiService {
             "INSERT INTO transaksi "
             + "(no_transaksi, kunci_idempoten, shift_id, waktu, "
             + "subtotal, diskon, total, metode_bayar, "
+            + "referensi, nomor_referensi, "
             + "nominal_bayar, kembalian, status) "
-            + "VALUES (?, ?, ?, NOW(), ?, ?, ?, ?, ?, ?, 'lunas')";
+            + "VALUES (?, ?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, 'lunas')";
 
         String sqlDetail =
             "INSERT INTO detail_transaksi "
@@ -198,7 +214,7 @@ public class TransaksiService {
         // Stok dikurangi di sini karena tidak ada trigger pengurang stok.
         String sqlStok =
             "UPDATE barang SET stok = stok - ? "
-            + "WHERE kode = ? AND stok >= ?";
+            + "WHERE kode = ? AND stok >= ? AND aktif = 1";
 
         try (Connection conn = Koneksi.getConnection()) {
 
@@ -251,8 +267,19 @@ public class TransaksiService {
                     ps.setDouble(5, diskon);
                     ps.setDouble(6, total);
                     ps.setString(7, metodeBayar);
-                    ps.setDouble(8, nominalBayar);
-                    ps.setDouble(9, kembalian);
+
+                    String referensi = nomorReferensi == null
+                        ? "" : nomorReferensi.trim();
+                    if (referensi.isEmpty()) {
+                        ps.setNull(8, java.sql.Types.VARCHAR);
+                        ps.setNull(9, java.sql.Types.VARCHAR);
+                    } else {
+                        ps.setString(8, referensi);
+                        ps.setString(9, referensi);
+                    }
+
+                    ps.setDouble(10, nominalBayar);
+                    ps.setDouble(11, kembalian);
 
                     ps.executeUpdate();
 

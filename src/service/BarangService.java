@@ -16,7 +16,14 @@ import javax.swing.table.DefaultTableModel;
  */
 public class BarangService {
 
+    private String pesanTerakhir = "";
+
     public BarangService() {
+    }
+
+    /** Pesan kegagalan terakhir untuk ditampilkan di form. */
+    public String getPesanTerakhir() {
+        return pesanTerakhir;
     }
 
     public DefaultTableModel getTabelBarang() {
@@ -84,7 +91,31 @@ public class BarangService {
             String aktif,
             int penggunaId) {
 
-        if (hargaJual < hargaBeli) {
+        return updateBarang(kode, nama, kategori, satuan, hargaBeli,
+                hargaJual, stok, stokMinimum, aktif, penggunaId, false);
+    }
+
+    /**
+     * Memperbarui barang dengan pilihan otorisasi khusus pemilik.
+     * Harga jual di bawah harga beli hanya boleh disimpan bila
+     * otorisasiKhusus bernilai true.
+     */
+    public boolean updateBarang(
+            String kode,
+            String nama,
+            String kategori,
+            String satuan,
+            double hargaBeli,
+            double hargaJual,
+            int stok,
+            int stokMinimum,
+            String aktif,
+            int penggunaId,
+            boolean otorisasiKhusus) {
+
+        pesanTerakhir = "";
+
+        if (!otorisasiKhusus && hargaJual < hargaBeli) {
             throw new IllegalArgumentException(
                 "Harga jual tidak boleh lebih rendah dari harga beli "
                 + "tanpa persetujuan pemilik!"
@@ -124,7 +155,8 @@ public class BarangService {
             }
 
         } catch (SQLException e) {
-            System.out.println("Gagal update barang: " + e.getMessage());
+            pesanTerakhir = "Gagal update barang: " + e.getMessage();
+            System.out.println(pesanTerakhir);
             return false;
         }
     }
@@ -140,11 +172,35 @@ public class BarangService {
             int stokMinimum,
             String aktif) {
 
+        pesanTerakhir = "";
+
+        if (kode == null || kode.trim().isEmpty()) {
+            pesanTerakhir = "Kode barcode wajib diisi.";
+            return false;
+        }
+
+        if (nama == null || nama.trim().isEmpty()) {
+            pesanTerakhir = "Nama barang wajib diisi.";
+            return false;
+        }
+
+        if (hargaBeli < 0 || hargaJual < 0 || stok < 0 || stokMinimum < 0) {
+            pesanTerakhir = "Harga dan stok tidak boleh negatif.";
+            return false;
+        }
+
         if (hargaJual < hargaBeli) {
             throw new IllegalArgumentException(
                 "Harga jual tidak boleh lebih rendah dari harga beli "
                 + "tanpa persetujuan pemilik!"
             );
+        }
+
+        String kodeBersih = kode.trim();
+
+        if (cariBarang(kodeBersih) != null) {
+            pesanTerakhir = "Kode barcode sudah digunakan";
+            return false;
         }
 
         String sql = "INSERT INTO barang "
@@ -155,15 +211,16 @@ public class BarangService {
         try (Connection conn = Koneksi.getConnection()) {
 
             if (conn == null) {
+                pesanTerakhir = "Koneksi database gagal.";
                 return false;
             }
 
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
 
-                ps.setString(1, kode);
-                ps.setString(2, nama);
-                ps.setString(3, kategori);
-                ps.setString(4, satuan);
+                ps.setString(1, kodeBersih);
+                ps.setString(2, nama.trim());
+                ps.setString(3, kategori == null ? "" : kategori.trim());
+                ps.setString(4, satuan == null ? "" : satuan.trim());
                 ps.setDouble(5, hargaBeli);
                 ps.setDouble(6, hargaJual);
                 ps.setInt(7, stok);
@@ -174,7 +231,14 @@ public class BarangService {
             }
 
         } catch (SQLException e) {
-            System.out.println("Gagal tambah barang: " + e.getMessage());
+            String pesan = e.getMessage() == null ? "" : e.getMessage();
+            if (pesan.toLowerCase().contains("duplicate")
+                    || pesan.toLowerCase().contains("primary")) {
+                pesanTerakhir = "Kode barcode sudah digunakan";
+            } else {
+                pesanTerakhir = "Gagal tambah barang: " + pesan;
+            }
+            System.out.println(pesanTerakhir);
             return false;
         }
     }
@@ -283,21 +347,22 @@ public class BarangService {
             int diajukanOlehId,
             String alasan) {
 
+        pesanTerakhir = "";
+
         if (kode == null || kode.trim().isEmpty()) {
+            pesanTerakhir = "Kode barang wajib diisi.";
             return false;
         }
 
         Barang barang = cariBarang(kode.trim());
 
         if (barang == null) {
+            pesanTerakhir = "Barang tidak ditemukan.";
             return false;
         }
 
         if (hargaJualBaru < 0) {
-            return false;
-        }
-
-        if (hargaJualBaru >= barang.getHargaBeli()) {
+            pesanTerakhir = "Harga jual tidak boleh negatif.";
             return false;
         }
 
@@ -325,10 +390,32 @@ public class BarangService {
             }
 
         } catch (SQLException e) {
-            System.out.println(
-                "Gagal mengajukan perubahan harga: " + e.getMessage());
+            pesanTerakhir = "Gagal mengajukan perubahan harga: "
+                + e.getMessage();
+            System.out.println(pesanTerakhir);
             return false;
         }
+    }
+
+    /** ID permintaan harga menunggu yang cocok dengan kode dan harga baru. */
+    public int getIdPermintaanHargaMenunggu(String kode,
+            double hargaJualBaru) {
+
+        DefaultTableModel model = getPermintaanHargaMenunggu();
+        int id = -1;
+
+        for (int i = 0; i < model.getRowCount(); i++) {
+            String kodeBaris = String.valueOf(model.getValueAt(i, 1));
+            double hargaBaris = ((Number) model.getValueAt(i, 5))
+                .doubleValue();
+
+            if (kode.equals(kodeBaris)
+                    && Math.abs(hargaBaris - hargaJualBaru) < 0.01) {
+                id = ((Number) model.getValueAt(i, 0)).intValue();
+            }
+        }
+
+        return id;
     }
 
     /** Daftar permintaan harga yang masih menunggu persetujuan. */

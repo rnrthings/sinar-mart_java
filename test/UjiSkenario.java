@@ -286,9 +286,11 @@ public class UjiSkenario {
             "masih ada");
 
         cek(6, "Tolak duplikasi barcode",
-            !duplikat,
+            !duplikat
+            && "Kode barcode sudah digunakan".equals(
+                barangService.getPesanTerakhir()),
             "tambah kedua mengembalikan " + duplikat
-            + " (barcode ganda ditolak)");
+            + ", pesan=" + barangService.getPesanTerakhir());
 
         boolean tolakMurah = false;
 
@@ -402,12 +404,12 @@ public class UjiSkenario {
             + penerimaanId));
 
         cek(11, "Pencatatan barang masuk & barang rusak",
-            terima && stokPo == 10 && rusakMenunggu
+            terima && stokPo == 2 && rusakMenunggu
             && angkaSql("SELECT jumlah_rusak FROM detail_penerimaan "
                 + "WHERE penerimaan_id = " + penerimaanId) == 2
             && angkaSql("SELECT jumlah_baik FROM detail_penerimaan "
                 + "WHERE penerimaan_id = " + penerimaanId) == 8,
-            "stok 2 + 8 baik = " + stokPo + "; 2 rusak menunggu="
+            "stok ditahan = " + stokPo + " (awal 2); 2 rusak menunggu="
             + rusakMenunggu);
 
         boolean verifikasi = pengadaan.verifikasiPenerimaan(
@@ -422,7 +424,7 @@ public class UjiSkenario {
                 "SELECT status_verifikasi FROM penerimaan WHERE id = "
                 + penerimaanId)),
             "verifikasi=" + verifikasi + ", klaim pemasok=" + klaim
-            + ", stok tetap " + stokBarang(kodePo));
+            + ", stok setelah disetujui = " + stokBarang(kodePo));
 
         boolean bayar = pengadaan.catatPembayaran(penerimaanId, "utang",
             9000, LocalDate.now().plusDays(14).toString(), 3);
@@ -611,14 +613,21 @@ public class UjiSkenario {
         String isiLokal = Files.readString(folderQris.resolve(
             "transaksi_lokal.jsonl"));
 
+        boolean kolomNomorReferensi = angkaSql(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS "
+            + "WHERE TABLE_SCHEMA = 'db_sinar_mart' "
+            + "AND TABLE_NAME = 'transaksi' "
+            + "AND COLUMN_NAME = 'nomor_referensi'") == 1;
+
         cek(21, "Pembayaran non-tunai QRIS/transfer",
             qris.prosesPembayaran()
             && qris.getReferensi().equals("QRIS-123456")
             && nonTunaiTrx.isLunas()
             && isiLokal.contains("\"referensi\":\"QRIS-123456\"")
-            && isiLokal.contains("\"metode\":\"qris\""),
-            "status lunas, referensi tersimpan di aplikasi; kolom referensi "
-            + "tidak ada pada tabel transaksi database");
+            && isiLokal.contains("\"metode\":\"qris\"")
+            && kolomNomorReferensi,
+            "status lunas, referensi tersimpan di aplikasi dan kolom "
+            + "nomor_referensi ada di database=" + kolomNomorReferensi);
 
         boolean ubahModel = false;
         boolean hapusModel = false;

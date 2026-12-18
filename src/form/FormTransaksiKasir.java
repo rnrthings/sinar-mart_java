@@ -613,7 +613,8 @@ public class FormTransaksiKasir extends JFrame {
             shiftId,
             pembayaran.getMetode(),
             pembayaran.getNominalDibayar(),
-            transaksi.getKunciUnik()
+            transaksi.getKunciUnik(),
+            pembayaran.getReferensi()
         );
 
         JOptionPane.showMessageDialog(this,

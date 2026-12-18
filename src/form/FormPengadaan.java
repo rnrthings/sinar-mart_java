@@ -266,10 +266,8 @@ public class FormPengadaan extends JFrame {
             }
 
             JOptionPane.showMessageDialog(this,
-                "Penerimaan dicatat.\nStok bertambah " + baik + ".\n"
-                + (rusak > 0
-                    ? rusak + " barang rusak menunggu verifikasi pemilik."
-                    : "Tidak ada barang rusak."));
+                "Penerimaan dicatat. Stok ditahan sampai diverifikasi pemilik.\n"
+                + "Jumlah baik: " + baik + ", jumlah rusak: " + rusak + ".");
 
             segarkan();
 

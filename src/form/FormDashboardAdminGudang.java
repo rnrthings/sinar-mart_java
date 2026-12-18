@@ -21,6 +21,7 @@ import javax.swing.WindowConstants;
 public class FormDashboardAdminGudang extends JFrame {
 
     static final String MODUL_RINGKASAN = "Ringkasan";
+    static final String MODUL_BARANG = "Pendaftaran Barang";
     static final String MODUL_PENGADAAN = "Pengadaan Barang";
     static final String MODUL_STOK = "Stok Menipis";
     static final String MODUL_RIWAYAT = "Riwayat Transaksi";
@@ -59,9 +60,13 @@ public class FormDashboardAdminGudang extends JFrame {
 
     private void initAksi() {
         aksi.put(MODUL_RINGKASAN, java.util.List.of(
+            btn("Daftar Barang Baru", () -> this.bukaPendaftaranBarang()),
             btn("Pengadaan Barang", () -> this.bukaPengadaan()),
             btn("Lihat Stok Menipis", () -> this.lihatStokMenipis()),
             btn("Riwayat Transaksi", () -> this.bukaRiwayat())));
+
+        aksi.put(MODUL_BARANG, java.util.List.of(
+            btn("Daftar Barang Baru", () -> this.bukaPendaftaranBarang())));
 
         aksi.put(MODUL_PENGADAAN, java.util.List.of(
             btn("Buka Pengadaan Barang", () -> this.bukaPengadaan())));
@@ -75,6 +80,10 @@ public class FormDashboardAdminGudang extends JFrame {
 
     private void bangunTab() {
         panel.tambahModul(MODUL_RINGKASAN, halamanRingkasan());
+        panel.tambahModul(MODUL_BARANG, halamanModul(MODUL_BARANG,
+            "Pendaftaran Barang",
+            "Daftarkan barang baru dengan barcode, nama, kategori, "
+            + "satuan, harga beli, dan stok awal."));
         panel.tambahModul(MODUL_PENGADAAN, halamanModul(MODUL_PENGADAAN,
             "Pengadaan Barang",
             "Buat PO dari stok menipis, catat penerimaan baik/rusak, "
@@ -169,6 +178,10 @@ public class FormDashboardAdminGudang extends JFrame {
             }
         }
         return jumlah;
+    }
+
+    private void bukaPendaftaranBarang() {
+        new FormMasterBarang().setVisible(true);
     }
 
     private void bukaPengadaan() {

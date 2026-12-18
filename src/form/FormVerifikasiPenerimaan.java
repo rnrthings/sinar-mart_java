@@ -63,7 +63,7 @@ public class FormVerifikasiPenerimaan extends JFrame {
             BorderLayout.CENTER);
 
         JPanel tombol = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        JButton btnSetujui = new JButton("Setujui Klaim Pemasok");
+        JButton btnSetujui = new JButton("Setujui Penerimaan");
         btnSetujui.addActionListener(e -> verifikasi(true));
         JButton btnTolak = new JButton("Tolak");
         btnTolak.addActionListener(e -> verifikasi(false));
@@ -133,8 +133,8 @@ public class FormVerifikasiPenerimaan extends JFrame {
         }
 
         JOptionPane.showMessageDialog(this, setujui
-            ? "Barang rusak disetujui dan masuk daftar klaim pemasok."
-            : "Barang rusak ditolak untuk klaim.");
+            ? "Penerimaan disetujui. Stok barang baik ditambahkan."
+            : "Penerimaan ditolak. Stok tidak ditambahkan.");
 
         segarkan();
     }

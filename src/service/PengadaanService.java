@@ -271,8 +271,8 @@ public class PengadaanService {
     // ---------------------------------------------------------------
 
     /**
-     * Mencatat penerimaan fisik untuk sebuah PO. Hanya jumlah baik yang
-     * menambah stok jual; barang rusak menunggu verifikasi pemilik.
+     * Mencatat penerimaan fisik untuk sebuah PO. Stok belum ditambah;
+     * penambahan stok dilakukan saat pemilik menyetujui verifikasi.
      */
     public boolean terimaBarang(int pesananId, int jumlahBaik,
             int jumlahRusak, String statusBayar, String jatuhTempo,
@@ -333,8 +333,7 @@ public class PengadaanService {
                 }
 
                 int penerimaanId;
-                String statusVerifikasi =
-                    jumlahRusak > 0 ? "menunggu" : "disetujui";
+                String statusVerifikasi = "menunggu";
 
                 try (PreparedStatement ps = conn.prepareStatement(
                         "INSERT INTO penerimaan (no_faktur, pemasok_id, "
@@ -379,22 +378,8 @@ public class PengadaanService {
                     ps.setInt(5, jumlahRusak);
                     ps.setString(6, jumlahRusak > 0
                         ? "Barang rusak menunggu verifikasi pemilik"
-                        : "Barang diterima lengkap");
+                        : "Barang menunggu verifikasi pemilik");
                     ps.executeUpdate();
-                }
-
-                if (jumlahBaik > 0) {
-                    try (PreparedStatement ps = conn.prepareStatement(
-                            "UPDATE barang SET stok = stok + ? "
-                            + "WHERE kode = ?")) {
-                        ps.setInt(1, jumlahBaik);
-                        ps.setString(2, kode);
-
-                        if (ps.executeUpdate() != 1) {
-                            conn.rollback();
-                            return false;
-                        }
-                    }
                 }
 
                 try (PreparedStatement ps = conn.prepareStatement(
@@ -499,7 +484,7 @@ public class PengadaanService {
             + "JOIN pemasok m ON m.id = r.pemasok_id "
             + "JOIN detail_penerimaan dp ON dp.penerimaan_id = r.id "
             + "WHERE r.status_verifikasi = 'menunggu' "
-            + "AND dp.jumlah_rusak > 0 ORDER BY r.id";
+            + "ORDER BY r.id";
 
         try (Connection conn = Koneksi.getConnection()) {
 
@@ -532,8 +517,8 @@ public class PengadaanService {
     }
 
     /**
-     * Keputusan pemilik atas barang rusak. Bila disetujui, barang rusak
-     * masuk daftar klaim/retur pemasok dan tidak menambah stok jual.
+     * Keputusan pemilik atas penerimaan. Bila disetujui, stok barang
+     * baik ditambahkan dan barang rusak masuk daftar klaim pemasok.
      */
     public boolean verifikasiPenerimaan(int penerimaanId, int pemilikId,
             boolean setujui) {
@@ -563,6 +548,17 @@ public class PengadaanService {
 
                 if (setujui) {
                     try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE barang b "
+                            + "JOIN detail_penerimaan dp "
+                            + "ON dp.kode_barang = b.kode "
+                            + "SET b.stok = b.stok + dp.jumlah_baik "
+                            + "WHERE dp.penerimaan_id = ? "
+                            + "AND dp.jumlah_baik > 0")) {
+                        ps.setInt(1, penerimaanId);
+                        ps.executeUpdate();
+                    }
+
+                    try (PreparedStatement ps = conn.prepareStatement(
                             "UPDATE detail_penerimaan SET klaim_pemasok = 1 "
                             + "WHERE penerimaan_id = ? "
                             + "AND jumlah_rusak > 0")) {
@@ -579,8 +575,8 @@ public class PengadaanService {
                     ps.setInt(1, pemilikId);
                     ps.setString(2, setujui ? "disetujui" : "ditolak");
                     ps.setString(3, setujui
-                        ? "Barang rusak diklaim ke pemasok"
-                        : "Barang rusak tidak diklaim");
+                        ? "Penerimaan disetujui; stok barang baik ditambahkan"
+                        : "Penerimaan ditolak; stok tidak ditambahkan");
                     ps.executeUpdate();
                 }
 
